@@ -1,0 +1,37 @@
+-- LINK-TO-MIDAMA database setup
+create extension if not exists pgcrypto;
+create table if not exists public.releases (
+ id uuid primary key default gen_random_uuid(),
+ slug text unique not null,
+ track_name text not null,
+ artist_name text not null,
+ distributor_name text not null,
+ identifier_type text not null check (identifier_type in ('ISRC','UPC')),
+ identifier text not null,
+ artwork_url text,
+ release_date date,
+ status text not null default 'presave' check (status in ('presave','smartlink')),
+ presave_links jsonb not null default '{}'::jsonb,
+ dsp_links jsonb not null default '{}'::jsonb,
+ dsp_status jsonb not null default '{}'::jsonb,
+ last_checked_at timestamptz,
+ created_at timestamptz not null default now()
+);
+create index if not exists releases_status_idx on public.releases(status);
+create index if not exists releases_identifier_idx on public.releases(identifier);
+alter table public.releases enable row level security;
+-- Only authenticated admin accounts may read/write. This is a single-admin starter;
+-- add only your own Supabase Auth user to admin_users.
+create table if not exists public.admin_users (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.admin_users enable row level security;
+create policy "admins can read own admin row" on public.admin_users for select to authenticated using (user_id = auth.uid());
+create policy "admins can read releases" on public.releases for select to authenticated using (exists(select 1 from public.admin_users where user_id=auth.uid()));
+create policy "admins can insert releases" on public.releases for insert to authenticated with check (exists(select 1 from public.admin_users where user_id=auth.uid()));
+create policy "admins can update releases" on public.releases for update to authenticated using (exists(select 1 from public.admin_users where user_id=auth.uid())) with check (exists(select 1 from public.admin_users where user_id=auth.uid()));
+create policy "admins can delete releases" on public.releases for delete to authenticated using (exists(select 1 from public.admin_users where user_id=auth.uid()));
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('artwork','artwork',true,10485760,array['image/jpeg','image/png','image/webp'])
+on conflict(id) do nothing;
+create policy "public can view artwork" on storage.objects for select using (bucket_id='artwork');
+create policy "admins can upload artwork" on storage.objects for insert to authenticated with check (bucket_id='artwork' and exists(select 1 from public.admin_users where user_id=auth.uid()));
+create policy "admins can update artwork" on storage.objects for update to authenticated using (bucket_id='artwork' and exists(select 1 from public.admin_users where user_id=auth.uid()));
