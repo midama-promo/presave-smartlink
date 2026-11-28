@@ -10,7 +10,7 @@ services:
       - key: NODE_VERSION
         value: 22
       - key: NEXT_PUBLIC_SITE_URL
-        value: https://link-to-midama.2bd.net
+        value: https://link-to.2bd.net
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -23,3 +23,5 @@ services:
         sync: false
       - key: SPOTIFY_CLIENT_SECRET
         sync: false
+      - key: SPOTIFY_REDIRECT_URI
+        value: https://link-to.2bd.net/api/spotify/presave/callback
