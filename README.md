@@ -26,8 +26,8 @@ The included cron endpoint currently checks Spotify by ISRC/UPC. The other four 
 5. Copy `.env.example` to `.env.local` and fill in Supabase URL, anon key, service-role key, cron secret and Spotify app credentials.
 6. Install dependencies with `npm install`; test locally with `npm run dev`; production build with `npm run build`.
 7. Deploy as a Render Web Service using build command `npm install && npm run build` and start command `npm start`.
-8. In Render → service → Settings → Custom Domains, add `link-to-midama.2bd.net`. Create the exact CNAME Render displays for host `link-to-midama`; do not guess the target. Verify domain and wait for TLS.
-9. Configure a scheduler to call `GET https://link-to-midama.2bd.net/api/cron/check-releases` with header `Authorization: Bearer YOUR_CRON_SECRET`. Start with every 30 minutes; adjust once provider rate limits are known.
+8. In Render → service → Settings → Custom Domains, add `smart-link.2bd.net`. Create the exact CNAME Render displays for host `smart-link`; do not guess the target. Verify domain and wait for TLS.
+9. Configure a scheduler to call `GET https://smart-link.2bd.net/api/cron/check-releases` with header `Authorization: Bearer YOUR_CRON_SECRET`. Start with every 30 minutes; adjust once provider rate limits are known.
 
 ## Environment variables
 See `.env.example`.
