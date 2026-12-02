@@ -48,7 +48,7 @@ export default async function ReleasePage({
           const spotifyPreSave=name==='Spotify'&&spotifyPresaveReady;
           const destination=spotifyPreSave?`/api/spotify/presave/start?slug=${encodeURIComponent(r.slug)}`:href;
           const label=spotifyPreSave?'Pre-save on Spotify':action;
-          const detail=destination?label:status==='available'?'Available':'Waiting for catalogue match';
+          const detail=destination?label:status==='available'?'Available':name==='Spotify'?'Waiting for Spotify catalogue match':'Add a provider link in the admin dashboard';
           return <div className="dsp" key={name}>
             <div>
               <strong>{name}</strong>
@@ -56,7 +56,7 @@ export default async function ReleasePage({
             </div>
             {destination
               ?<a className="btn" href={destination} target={spotifyPreSave?undefined:'_blank'} rel={spotifyPreSave?undefined:'noopener noreferrer'}>{label} <ArrowUpRight size={15}/></a>
-              :<span className="pill">{spotifyPreSave?'Pre-save':'Coming soon'}</span>}
+              :<span className="pill">{spotifyPreSave?'Pre-save':name==='Spotify'?'Checking catalogue':'Not configured'}</span>}
           </div>;
         })}
       </div>

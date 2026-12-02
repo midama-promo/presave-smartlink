@@ -1,25 +1,29 @@
 # LINK-TO-MIDAMA
 Private release-link manager using Next.js + Supabase.
 
-## Current automated workflow
-- Admin enters a release title, artist, UPC or ISRC, release date and artwork.
-- LINK-TO-MIDAMA creates the permanent public URL immediately (`/{slug}`).
-- A protected scheduled checker searches Spotify by exact UPC/ISRC and stores the matching album URL.
-- If Spotify exposes the upcoming album before release, the public page offers **Pre-save on Spotify**. The listener authorises Spotify and LINK-TO-MIDAMA saves the album to their Spotify library using the current `PUT /me/library` endpoint.
-- Once the scheduled release date has arrived, the page switches to streaming mode for confirmed catalogue links. The URL does not change.
+## What this version does
+- Admin creates a permanent public release URL with track metadata, artwork, ISRC/UPC and release date.
+- Admin can add or update **pre-save/pre-add URLs** and **post-release streaming URLs** for each service on an existing release. This is important: a streaming link is not automatically a pre-save link.
+- Spotify catalogue matching searches by exact ISRC/UPC in the South African market (`market=ZA`). If Spotify has ingested the upcoming release and the API returns a matching album, the page can offer a genuine Spotify OAuth save action.
+- Once the release date has arrived, the page switches to streaming mode when confirmed streaming URLs exist. The public URL remains unchanged.
+- The public page no longer labels every missing provider URL as “Waiting for catalogue match”. Spotify says it is waiting for a Spotify catalogue match; other services tell the admin to add a provider URL.
 
 ## Important platform limits
-A UPC/ISRC is an identifier, not a universal pre-save token. It cannot independently create pre-save actions on every DSP. Spotify pre-save requires a Spotify catalogue album to exist and each listener to authorise saving it. If Spotify has not ingested the upcoming album yet, the page remains a pre-release page and the Spotify pre-save button appears only after a matching album is detected.
+A UPC/ISRC is an identifier, not a universal pre-save token. It cannot independently create pre-save actions on every DSP.
 
-Apple Music pre-adds require the release to be delivered with Apple's pre-add requirements enabled by the distributor. YouTube Music, Deezer and Audiomack do not expose a general public API that lets this app create genuine pre-saves for arbitrary releases from UPC/ISRC alone. Add provider-issued pre-save URLs manually when available. The automatic catalogue checker in this build currently supports Spotify only; do not advertise all five DSPs as automatically integrated.
+- **Spotify:** This project can search the Spotify catalogue by ISRC/UPC and can offer a listener-authorised save when an upcoming album is discoverable. Spotify API app eligibility and user restrictions apply.
+- **Apple Music:** A genuine Apple Music pre-add depends on the distributor delivering the release with Apple's pre-add requirements enabled. Add the provider-issued pre-add URL in the admin dashboard when available.
+- **YouTube Music, Deezer and Audiomack:** This project does not have approved partner integrations that can create arbitrary pre-saves. Add real provider/distributor URLs manually when available. Do not paste an ordinary streaming URL into the pre-save field.
 
-Spotify API access is subject to Spotify's current developer-mode/app access restrictions. In particular, test-account limits and account eligibility can prevent a public audience from using an app until Spotify grants the required access. Check the Spotify Developer Dashboard and current platform policy before public launch.
+The app deliberately does not invent links or claim unsupported platforms are integrated.
 
 ## Supabase setup
 1. Create a Supabase project.
 2. Run `supabase/schema.sql` in Supabase SQL Editor.
 3. Create the admin user in Supabase Auth and insert its UUID into `public.admin_users`.
 4. Configure the public `artwork` storage bucket (created by schema.sql).
+
+No database schema migration is required for this update; it uses the existing `presave_links`, `dsp_links` and `dsp_status` JSON columns.
 
 ## Render environment variables
 Set these in Render → Environment:
@@ -35,16 +39,31 @@ Set these in Render → Environment:
 In the Spotify Developer Dashboard, add this exact Redirect URI:
 `https://link-to.2bd.net/api/spotify/presave/callback`
 
-The Spotify app needs the `user-library-modify` scope for the listener save action. Spotify's current developer access rules may restrict app users; verify app eligibility and quota before public launch.
+The Spotify app needs the `user-library-modify` scope for the listener save action. Spotify's February 2026 Development Mode changes require an active Premium subscription for the app owner and limit new Development Mode apps to five users. Confirm the app's current access eligibility before public launch.
 
-## Cron setup
-Configure a scheduler to call every 30 minutes:
+## Required scheduled catalogue check
+The checker is an API route; it does not run by itself. Configure an external scheduler or a Render Cron Job to call it every 30 minutes:
+
 `GET https://link-to.2bd.net/api/cron/check-releases`
 
-Send header:
+Send this header:
 `Authorization: Bearer YOUR_CRON_SECRET`
 
-The cron route uses the service-role key server-side. Never call it from public browser code.
+If using Render Cron Jobs, create a separate Cron Job using this repository and branch:
+- Build command: `npm install`
+- Schedule: `*/30 * * * *` (Render schedules use UTC)
+- Command: `node -e "fetch(process.env.NEXT_PUBLIC_SITE_URL + '/api/cron/check-releases', {headers:{Authorization:'Bearer ' + process.env.CRON_SECRET}}).then(async r => { console.log(await r.text()); if (!r.ok) process.exit(1); }).catch(e => { console.error(e); process.exit(1); })"`
+- Environment variables: `NEXT_PUBLIC_SITE_URL=https://link-to.2bd.net` and the same `CRON_SECRET` used by the web service.
+
+Render Cron Jobs are a separate service and may incur a charge. Alternatively, use an external scheduler that supports a URL and custom Authorization header. Never call this protected route from public browser code.
+
+## How to fix existing release pages
+1. Deploy this updated project.
+2. Sign in to `/admin/dashboard`.
+3. Find the existing release and expand **Manage platform links**.
+4. Paste each service's real pre-save/pre-add URL in the pre-save field and its real public streaming URL in the streaming field.
+5. Click **Save platform links**. The same public release URL is retained.
+6. Configure Spotify credentials and the scheduled checker if you want automatic Spotify catalogue matching.
 
 ## Deploy
 Deploy the repository to Render with:
@@ -52,6 +71,6 @@ Deploy the repository to Render with:
 - Start: `npm start`
 - Node: 22
 
-## Current implementation boundary
-- Working: private admin login, Supabase release records, cover uploads, stable slug URLs, Spotify exact UPC/ISRC catalogue matching, Spotify listener OAuth save when an upcoming Spotify album is discoverable, date-aware transition to smartlink mode.
-- Not automatically integrated: Apple Music pre-add, YouTube Music, Deezer, Audiomack. Those require their own supported partner/provider access and cannot be generated from UPC/ISRC alone.
+## Implementation boundary
+- Included: private admin login, Supabase release records, artwork uploads, stable slug URLs, editable provider URLs, Spotify exact UPC/ISRC catalogue matching, Spotify listener OAuth save when an upcoming Spotify album is discoverable, date-aware transition to smartlink mode.
+- Not included: automatic Apple Music pre-add creation, YouTube Music pre-saves, Deezer pre-saves or Audiomack pre-saves. Those require provider-issued links or approved partner integrations.

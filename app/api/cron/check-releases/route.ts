@@ -28,7 +28,7 @@ async function spotifySearch(identifier:string,type:'ISRC'|'UPC'):Promise<Spotif
   const token=(await tokenRes.json()).access_token;
   const q=type==='ISRC'?`isrc:${identifier}`:`upc:${identifier}`;
   const mediaType=type==='ISRC'?'track':'album';
-  const res=await fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=${mediaType}&limit=10`,{
+  const res=await fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=${mediaType}&limit=10&market=ZA`,{
     headers:{Authorization:`Bearer ${token}`},
     cache:'no-store'
   });
