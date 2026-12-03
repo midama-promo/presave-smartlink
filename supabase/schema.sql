@@ -8,6 +8,8 @@ create table if not exists public.releases (
  distributor_name text not null,
  identifier_type text not null check (identifier_type in ('ISRC','UPC')),
  identifier text not null,
+ isrc text,
+ upc text,
  artwork_url text,
  release_date date,
  status text not null default 'presave' check (status in ('presave','smartlink')),
@@ -35,3 +37,7 @@ on conflict(id) do nothing;
 create policy "public can view artwork" on storage.objects for select using (bucket_id='artwork');
 create policy "admins can upload artwork" on storage.objects for insert to authenticated with check (bucket_id='artwork' and exists(select 1 from public.admin_users where user_id=auth.uid()));
 create policy "admins can update artwork" on storage.objects for update to authenticated using (bucket_id='artwork' and exists(select 1 from public.admin_users where user_id=auth.uid()));
+
+-- Backward-compatible columns for releases created before dual-code support.
+alter table public.releases add column if not exists isrc text;
+alter table public.releases add column if not exists upc text;

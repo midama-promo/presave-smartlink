@@ -3,7 +3,7 @@ import {createAdminClient} from '@/lib/supabase-admin';
 import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight,CheckCircle2} from 'lucide-react';
 
-const ORDER:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer','Audiomack'];
+const ORDER:DspName[]=['Spotify','YouTube Music','Deezer','Audiomack'];
 
 export default async function ReleasePage({
   params,
@@ -48,7 +48,7 @@ export default async function ReleasePage({
           const spotifyPreSave=name==='Spotify'&&spotifyPresaveReady;
           const destination=spotifyPreSave?`/api/spotify/presave/start?slug=${encodeURIComponent(r.slug)}`:href;
           const label=spotifyPreSave?'Pre-save on Spotify':action;
-          const detail=destination?label:status==='available'?'Available':name==='Spotify'?'Waiting for Spotify catalogue match':'Add a provider link in the admin dashboard';
+          const detail=destination?label:status==='available'?'Available':name==='Spotify'?'Waiting for Spotify catalogue match':`Waiting for ${name} catalogue match`;
           return <div className="dsp" key={name}>
             <div>
               <strong>{name}</strong>
@@ -62,7 +62,7 @@ export default async function ReleasePage({
       </div>
       <p className="muted" style={{fontSize:11,lineHeight:1.6,marginTop:22}}>
         {isSmartlink
-          ?'This release is available on the confirmed services above. Other platforms may appear as they publish the release.'
+          ?'This release is available on the confirmed services above. Other confirmed platform links may appear as services publish the release.'
           :'This page is your permanent release link. Pre-save actions appear only when the relevant platform has supplied a valid upcoming-release destination. Confirmed streaming links will replace them after release.'}
       </p>
     </section>

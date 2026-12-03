@@ -25,3 +25,13 @@ services:
         sync: false
       - key: SPOTIFY_REDIRECT_URI
         value: https://link-to.2bd.net/api/spotify/presave/callback
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: AUDIOMACK_CONSUMER_KEY
+        sync: false
+      - key: AUDIOMACK_CONSUMER_SECRET
+        sync: false
+      - key: AUDIOMACK_ACCESS_TOKEN
+        sync: false
+      - key: AUDIOMACK_ACCESS_TOKEN_SECRET
+        sync: false

@@ -1,76 +1,78 @@
 # LINK-TO-MIDAMA
+
 Private release-link manager using Next.js + Supabase.
 
-## What this version does
-- Admin creates a permanent public release URL with track metadata, artwork, ISRC/UPC and release date.
-- Admin can add or update **pre-save/pre-add URLs** and **post-release streaming URLs** for each service on an existing release. This is important: a streaming link is not automatically a pre-save link.
-- Spotify catalogue matching searches by exact ISRC/UPC in the South African market (`market=ZA`). If Spotify has ingested the upcoming release and the API returns a matching album, the page can offer a genuine Spotify OAuth save action.
-- Once the release date has arrived, the page switches to streaming mode when confirmed streaming URLs exist. The public URL remains unchanged.
-- The public page no longer labels every missing provider URL as “Waiting for catalogue match”. Spotify says it is waiting for a Spotify catalogue match; other services tell the admin to add a provider URL.
+## Included in this version
 
-## Important platform limits
-A UPC/ISRC is an identifier, not a universal pre-save token. It cannot independently create pre-save actions on every DSP.
+- Admin creates a permanent public release URL with track metadata, artwork, both ISRC and UPC when available (at least one required), and release date.
+- Four catalogue providers are checked: Spotify, YouTube Music, Deezer and Audiomack.
+- Confirmed public streaming URLs are stored in `dsp_links`; the admin can still add or correct links manually.
+- Provider pre-save/pre-add URLs remain separate in `presave_links`. Catalogue discovery does not create pre-save actions.
+- Existing Spotify listener OAuth pre-save flow is preserved.
+- Existing release records and public slugs are retained. One small backward-compatible SQL migration adds separate `isrc` and `upc` columns.
+- The cron checker processes up to two releases per run, sorted by oldest check. With the existing 30-minute schedule, this caps YouTube search usage at 96 `search.list` calls/day, below the standard 100/day quota. It may take longer to cycle through a large catalogue.
 
-- **Spotify:** This project can search the Spotify catalogue by ISRC/UPC and can offer a listener-authorised save when an upcoming album is discoverable. Spotify API app eligibility and user restrictions apply.
-- **Apple Music:** A genuine Apple Music pre-add depends on the distributor delivering the release with Apple's pre-add requirements enabled. Add the provider-issued pre-add URL in the admin dashboard when available.
-- **YouTube Music, Deezer and Audiomack:** This project does not have approved partner integrations that can create arbitrary pre-saves. Add real provider/distributor URLs manually when available. Do not paste an ordinary streaming URL into the pre-save field.
+## Provider limitations and costs
 
-The app deliberately does not invent links or claim unsupported platforms are integrated.
+- **Spotify:** No separate API subscription is assumed. Spotify Development Mode has current eligibility and user restrictions; the app owner needs Premium and new Development Mode apps are limited to five users under Spotify's February 2026 changes. Check eligibility before relying on listener pre-save for a public audience.
+- **YouTube Music:** The implementation uses the YouTube Data API v3 to search public videos and creates a `music.youtube.com` destination only when title/artist text matches. This is not a dedicated YouTube Music catalogue endpoint and does not prove the upload is an official artist delivery. Review matches in the admin dashboard.
+- **Deezer:** The checker attempts the public Deezer track-search endpoint without a paid subscription. Deezer has restricted new API access in recent years; existing access and approval can vary. If Deezer blocks the request, the checker will report an API error and the admin can paste a verified URL. Do not assume new developer access is guaranteed.
+- **Audiomack:** The checker uses the Audiomack Data API search endpoint, which documents OAuth 1.0a. Consumer credentials are required; user access-token credentials are optional for public catalogue reads. Request developer credentials from Audiomack. No paid subscription is assumed, but API access is not guaranteed.
+- None of these integrations automatically creates a provider pre-save/pre-add URL. Add only genuine provider-issued pre-save URLs in the separate pre-save fields.
 
 ## Supabase setup
+
 1. Create a Supabase project.
 2. Run `supabase/schema.sql` in Supabase SQL Editor.
 3. Create the admin user in Supabase Auth and insert its UUID into `public.admin_users`.
 4. Configure the public `artwork` storage bucket (created by schema.sql).
 
-No database schema migration is required for this update; it uses the existing `presave_links`, `dsp_links` and `dsp_status` JSON columns.
+For an existing project, run `supabase/migrations/20261203_add_isrc_upc.sql` once in Supabase SQL Editor before deploying. It adds `isrc` and `upc` columns and backfills the old single identifier. Fresh installations can use the updated `supabase/schema.sql`.
 
 ## Render environment variables
-Set these in Render → Environment:
+
+Required existing variables:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (server only; never expose in browser code)
-- `CRON_SECRET` (long random secret)
+- `SUPABASE_SERVICE_ROLE_KEY` (server only)
+- `CRON_SECRET`
 - `SPOTIFY_CLIENT_ID`
 - `SPOTIFY_CLIENT_SECRET`
 - `SPOTIFY_REDIRECT_URI=https://link-to.2bd.net/api/spotify/presave/callback`
 - `NEXT_PUBLIC_SITE_URL=https://link-to.2bd.net`
 
-In the Spotify Developer Dashboard, add this exact Redirect URI:
-`https://link-to.2bd.net/api/spotify/presave/callback`
+Additional provider variables:
+- `YOUTUBE_API_KEY`
+- `AUDIOMACK_CONSUMER_KEY`
+- `AUDIOMACK_CONSUMER_SECRET`
+- Optional `AUDIOMACK_ACCESS_TOKEN` and `AUDIOMACK_ACCESS_TOKEN_SECRET`
 
-The Spotify app needs the `user-library-modify` scope for the listener save action. Spotify's February 2026 Development Mode changes require an active Premium subscription for the app owner and limit new Development Mode apps to five users. Confirm the app's current access eligibility before public launch.
+Deezer currently has no required key in this implementation; if the public endpoint refuses requests, manual verified URLs remain available.
 
-## Required scheduled catalogue check
-The checker is an API route; it does not run by itself. Configure an external scheduler or a Render Cron Job to call it every 30 minutes:
+## Scheduled catalogue check
+
+The checker does not run by itself. Keep your existing cron-job.org schedule every 30 minutes:
 
 `GET https://link-to.2bd.net/api/cron/check-releases`
 
-Send this header:
+Header:
 `Authorization: Bearer YOUR_CRON_SECRET`
 
-If using Render Cron Jobs, create a separate Cron Job using this repository and branch:
-- Build command: `npm install`
-- Schedule: `*/30 * * * *` (Render schedules use UTC)
-- Command: `node -e "fetch(process.env.NEXT_PUBLIC_SITE_URL + '/api/cron/check-releases', {headers:{Authorization:'Bearer ' + process.env.CRON_SECRET}}).then(async r => { console.log(await r.text()); if (!r.ok) process.exit(1); }).catch(e => { console.error(e); process.exit(1); })"`
-- Environment variables: `NEXT_PUBLIC_SITE_URL=https://link-to.2bd.net` and the same `CRON_SECRET` used by the web service.
+The route checks at most two due releases per invocation. It will return per-provider outcomes (`matched`, `not-found`, `not-configured`, or `api-error`). HTTP 200 means the checker ran; it does not mean every provider found a match.
 
-Render Cron Jobs are a separate service and may incur a charge. Alternatively, use an external scheduler that supports a URL and custom Authorization header. Never call this protected route from public browser code.
+## Deployment
 
-## How to fix existing release pages
-1. Deploy this updated project.
-2. Sign in to `/admin/dashboard`.
-3. Find the existing release and expand **Manage platform links**.
-4. Paste each service's real pre-save/pre-add URL in the pre-save field and its real public streaming URL in the streaming field.
-5. Click **Save platform links**. The same public release URL is retained.
-6. Configure Spotify credentials and the scheduled checker if you want automatic Spotify catalogue matching.
+1. Add the additional environment variables in Render.
+2. Deploy this repository.
+3. Keep the existing cron-job.org task and exact Authorization header.
+4. Open the admin dashboard and inspect the four provider rows.
+5. Check the cron JSON response for provider errors and match results.
 
-## Deploy
-Deploy the repository to Render with:
-- Build: `npm install && npm run build`
-- Start: `npm start`
-- Node: 22
+## Important matching behaviour
 
-## Implementation boundary
-- Included: private admin login, Supabase release records, artwork uploads, stable slug URLs, editable provider URLs, Spotify exact UPC/ISRC catalogue matching, Spotify listener OAuth save when an upcoming Spotify album is discoverable, date-aware transition to smartlink mode.
-- Not included: automatic Apple Music pre-add creation, YouTube Music pre-saves, Deezer pre-saves or Audiomack pre-saves. Those require provider-issued links or approved partner integrations.
+- Spotify tries the stored ISRC and UPC independently for exact identifier lookup.
+- Deezer tries exact ISRC where the API returns it, then exact track title + artist name. (Deezer does not expose a dependable UPC match in this implementation.)
+- YouTube Music search uses title + artist and a relevance query. Since YouTube Data API searches videos rather than a dedicated YouTube Music release catalogue, check that the result is the official release.
+- Audiomack uses title + artist search.
+- Manual links are preserved and are not overwritten by automatic results.
+- The system never puts a streaming URL into a pre-save field automatically.
