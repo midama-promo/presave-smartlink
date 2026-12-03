@@ -19,36 +19,12 @@ const exactTextMatch=(candidate:string,track:string,artist:string)=>{
 };
 const empty=(method:string):Match=>({url:null,matched:false,method});
 
-async function spotifySearch(r:ReleaseRow):Promise<Match>{
-  const id=process.env.SPOTIFY_CLIENT_ID,secret=process.env.SPOTIFY_CLIENT_SECRET;
-  if(!id||!secret)return {...empty('not-configured'),error:'Spotify credentials missing'};
-  try{
-    const tokenRes=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(`${id}:${secret}`).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',cache:'no-store'});
-    if(!tokenRes.ok)return {...empty('api-error'),error:`Spotify token HTTP ${tokenRes.status}`};
-    const token=(await tokenRes.json()).access_token;
-    const identifiers:[string,'ISRC'|'UPC'][]=[];
-    const isrc=r.isrc||(r.identifier_type==='ISRC'?r.identifier:'');
-    const upc=r.upc||(r.identifier_type==='UPC'?r.identifier:'');
-    if(isrc)identifiers.push([isrc,'ISRC']);
-    if(upc)identifiers.push([upc,'UPC']);
-    for(const [value,type] of identifiers){
-      const q=type==='ISRC'?`isrc:${value}`:`upc:${value}`;
-      const mediaType=type==='ISRC'?'track':'album';
-      const res=await fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=${mediaType}&limit=10&market=ZA`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
-      if(!res.ok)return {...empty('api-error'),error:`Spotify ${type} search HTTP ${res.status}`};
-      const json=await res.json();
-      const items=type==='ISRC'?(json.tracks?.items||[]):(json.albums?.items||[]);
-      const found=items.find((item:any)=>{
-        const returned=type==='ISRC'?item.external_ids?.isrc:item.external_ids?.upc;
-        return returned?.toUpperCase()===value.toUpperCase();
-      });
-      if(found){
-        const url=type==='ISRC'?found.album?.external_urls?.spotify:found.external_urls?.spotify;
-        if(url)return {url,matched:true,method:`exact-${type.toLowerCase()}`};
-      }
-    }
-    return empty('not-found');
-  }catch(e){return {...empty('api-error'),error:e instanceof Error?e.message:'Spotify request failed'};}
+// Spotify automatic catalogue discovery is intentionally disabled.
+// This avoids the Spotify Web API Development Mode Premium restriction.
+// Existing manually saved Spotify links remain untouched, and the separate
+// Spotify OAuth pre-save routes are preserved.
+async function spotifySearch(_r:ReleaseRow):Promise<Match>{
+  return {...empty('manual-only'),error:'Automatic Spotify discovery is disabled; add or retain the Spotify link manually.'};
 }
 
 async function deezerSearch(r:ReleaseRow):Promise<Match>{
@@ -163,6 +139,6 @@ export async function GET(req:NextRequest){
     checked:results.length,
     queued:(releases||[]).length,
     results,
-    note:'Automatic discovery saves matching public streaming URLs only. It does not create provider pre-save/pre-add links. YouTube results are title/artist search matches and should be checked for official-channel accuracy.'
+    note:'Automatic discovery saves matching public streaming URLs only for YouTube Music, Deezer and Audius. Spotify catalogue discovery is manual-only to avoid a Spotify Web API Premium dependency. Existing Spotify links are preserved. This does not create provider pre-save/pre-add links. YouTube results are title/artist search matches and should be checked for official-channel accuracy.'
   });
 }
