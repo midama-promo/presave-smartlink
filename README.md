@@ -5,7 +5,7 @@ Private release-link manager using Next.js + Supabase.
 ## Included in this version
 
 - Admin creates a permanent public release URL with track metadata, artwork, both ISRC and UPC when available (at least one required), and release date.
-- Four catalogue providers are checked: Spotify, YouTube Music, Deezer and Audiomack.
+- Four catalogue providers are checked: Spotify, YouTube Music, Deezer and Audius.
 - Confirmed public streaming URLs are stored in `dsp_links`; the admin can still add or correct links manually.
 - Provider pre-save/pre-add URLs remain separate in `presave_links`. Catalogue discovery does not create pre-save actions.
 - Existing Spotify listener OAuth pre-save flow is preserved.
@@ -17,8 +17,7 @@ Private release-link manager using Next.js + Supabase.
 - **Spotify:** No separate API subscription is assumed. Spotify Development Mode has current eligibility and user restrictions; the app owner needs Premium and new Development Mode apps are limited to five users under Spotify's February 2026 changes. Check eligibility before relying on listener pre-save for a public audience.
 - **YouTube Music:** The implementation uses the YouTube Data API v3 to search public videos and creates a `music.youtube.com` destination only when title/artist text matches. This is not a dedicated YouTube Music catalogue endpoint and does not prove the upload is an official artist delivery. Review matches in the admin dashboard.
 - **Deezer:** The checker attempts the public Deezer track-search endpoint without a paid subscription. Deezer has restricted new API access in recent years; existing access and approval can vary. If Deezer blocks the request, the checker will report an API error and the admin can paste a verified URL. Do not assume new developer access is guaranteed.
-- **Audiomack:** The checker uses the Audiomack Data API search endpoint, which documents OAuth 1.0a. Consumer credentials are required; user access-token credentials are optional for public catalogue reads. Request developer credentials from Audiomack. No paid subscription is assumed, but API access is not guaranteed.
-- None of these integrations automatically creates a provider pre-save/pre-add URL. Add only genuine provider-issued pre-save URLs in the separate pre-save fields.
+- **Audius:** Public read-only track search is used; no credentials are required for the initial integration. An optional `AUDIUS_API_KEY` can be configured later for higher rate limits.
 
 ## Supabase setup
 
@@ -43,9 +42,7 @@ Required existing variables:
 
 Additional provider variables:
 - `YOUTUBE_API_KEY`
-- `AUDIOMACK_CONSUMER_KEY`
-- `AUDIOMACK_CONSUMER_SECRET`
-- Optional `AUDIOMACK_ACCESS_TOKEN` and `AUDIOMACK_ACCESS_TOKEN_SECRET`
+- `AUDIUS_API_KEY`
 
 Deezer currently has no required key in this implementation; if the public endpoint refuses requests, manual verified URLs remain available.
 
@@ -73,6 +70,6 @@ The route checks at most two due releases per invocation. It will return per-pro
 - Spotify tries the stored ISRC and UPC independently for exact identifier lookup.
 - Deezer tries exact ISRC where the API returns it, then exact track title + artist name. (Deezer does not expose a dependable UPC match in this implementation.)
 - YouTube Music search uses title + artist and a relevance query. Since YouTube Data API searches videos rather than a dedicated YouTube Music release catalogue, check that the result is the official release.
-- Audiomack uses title + artist search.
+- Audius uses exact title + artist matching from public catalogue search.
 - Manual links are preserved and are not overwritten by automatic results.
 - The system never puts a streaming URL into a pre-save field automatically.

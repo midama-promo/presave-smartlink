@@ -1,4 +1,4 @@
-export type DspName = 'Spotify'|'YouTube Music'|'Deezer'|'Audiomack';
+export type DspName = 'Spotify'|'YouTube Music'|'Deezer'|'Audius';
 export type DspStatus = 'pending'|'available'|'unavailable';
 export type Release = {
  id:string; slug:string; track_name:string; artist_name:string; distributor_name:string;

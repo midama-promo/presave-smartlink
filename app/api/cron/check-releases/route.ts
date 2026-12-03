@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createClient as createSupabase} from '@supabase/supabase-js';
-import {createHmac,randomBytes} from 'crypto';
+
 
 export const dynamic='force-dynamic';
 
@@ -89,34 +89,32 @@ async function youtubeSearch(r:ReleaseRow):Promise<Match>{
   }catch(e){return {...empty('api-error'),error:e instanceof Error?e.message:'YouTube request failed'};}
 }
 
-function oauthEncode(value:string){return encodeURIComponent(value).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());}
-async function audiomackSearch(r:ReleaseRow):Promise<Match>{
-  const key=process.env.AUDIOMACK_CONSUMER_KEY,secret=process.env.AUDIOMACK_CONSUMER_SECRET;
-  const token=process.env.AUDIOMACK_ACCESS_TOKEN||'',tokenSecret=process.env.AUDIOMACK_ACCESS_TOKEN_SECRET||'';
-  if(!key||!secret)return {...empty('not-configured'),error:'Audiomack consumer key/secret missing'};
+async function audiusSearch(r:ReleaseRow):Promise<Match>{
   try{
-    const url='https://api.audiomack.com/v1/search';
-    const query={q:`${r.track_name} ${r.artist_name}`,show:'songs',limit:'25'};
-    const oauth:Record<string,string>={oauth_consumer_key:key,oauth_nonce:randomBytes(16).toString('hex'),oauth_signature_method:'HMAC-SHA1',oauth_timestamp:Math.floor(Date.now()/1000).toString(),oauth_version:'1.0'};
-    if(token)oauth.oauth_token=token;
-    const params:Record<string,string>={...query,...oauth};
-    const normalized=Object.keys(params).sort().map(k=>`${oauthEncode(k)}=${oauthEncode(params[k])}`).join('&');
-    const base=`GET&${oauthEncode(url)}&${oauthEncode(normalized)}`;
-    const signingKey=`${oauthEncode(secret)}&${oauthEncode(tokenSecret)}`;
-    oauth.oauth_signature=createHmac('sha1',signingKey).update(base).digest('base64');
-    const auth='OAuth '+Object.keys(oauth).sort().map(k=>`${oauthEncode(k)}="${oauthEncode(oauth[k])}"`).join(', ');
-    const res=await fetch(`${url}?q=${encodeURIComponent(query.q)}&show=songs&limit=25`,{headers:{Authorization:auth},cache:'no-store'});
-    if(!res.ok)return {...empty('api-error'),error:`Audiomack HTTP ${res.status}`};
+    // Audius supports public read-only catalogue search without credentials.
+    // An optional API key can be added later for higher rate limits.
+    const query=`${r.track_name} ${r.artist_name}`;
+    const headers:Record<string,string>={};
+    if(process.env.AUDIUS_API_KEY)headers['x-api-key']=process.env.AUDIUS_API_KEY;
+    const res=await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&limit=25`,{
+      headers,cache:'no-store'
+    });
+    if(!res.ok)return {...empty('api-error'),error:`Audius HTTP ${res.status}`};
     const json=await res.json();
-    const items=json.results||json.data||json||[];
-    const list=Array.isArray(items)?items:[];
-    const found=list.find((x:any)=>exactTextMatch(`${x.title||x.name||''} ${x.artist||x.artist_name||''}`,r.track_name,r.artist_name));
-    const link=found?.url||found?.link||found?.share_url||
-      (found?.uploader?.url_slug&&found?.url_slug
-        ?`https://audiomack.com/${found.uploader.url_slug}/song/${found.url_slug}`
-        :null);
-    return link?{url:link,matched:true,method:'title-artist-search'}:empty('not-found');
-  }catch(e){return {...empty('api-error'),error:e instanceof Error?e.message:'Audiomack request failed'};}
+    if(json.error)return {...empty('api-error'),error:json.error.message||'Audius API error'};
+    const items=Array.isArray(json.data)?json.data:[];
+    const found=items.find((x:any)=>{
+      const title=clean(x.title||'');
+      const artist=clean(x.user?.name||x.artist_name||'');
+      return title===clean(r.track_name)&&artist===clean(r.artist_name);
+    });
+    if(!found)return empty('not-found');
+    const permalink=found.permalink||'';
+    const url=permalink.startsWith('http')?permalink:
+      permalink.startsWith('/')?`https://audius.co${permalink}`:
+      permalink?`https://audius.co/${permalink}`:null;
+    return url?{url,matched:true,method:'exact-title-artist'}:empty('no-public-url');
+  }catch(e){return {...empty('api-error'),error:e instanceof Error?e.message:'Audius request failed'};}
 }
 
 export async function GET(req:NextRequest){
@@ -137,8 +135,8 @@ export async function GET(req:NextRequest){
   for(const r of due as ReleaseRow[]){
     const links={...(r.dsp_links||{})};
     const states={...(r.dsp_status||{})};
-    const [spotify,youtube,deezer,audiomack]=await Promise.all([spotifySearch(r),youtubeSearch(r),deezerSearch(r),audiomackSearch(r)]);
-    const matches:Record<string,Match>={'Spotify':spotify,'YouTube Music':youtube,'Deezer':deezer,'Audiomack':audiomack};
+    const [spotify,youtube,deezer,audius]=await Promise.all([spotifySearch(r),youtubeSearch(r),deezerSearch(r),audiusSearch(r)]);
+    const matches:Record<string,Match>={'Spotify':spotify,'YouTube Music':youtube,'Deezer':deezer,'Audius':audius};
     for(const [name,found] of Object.entries(matches)){
       if(found.matched&&found.url&&!links[name]){
         links[name]=found.url;

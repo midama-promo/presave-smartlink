@@ -3,7 +3,7 @@ import {createAdminClient} from '@/lib/supabase-admin';
 import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight,CheckCircle2} from 'lucide-react';
 
-const ORDER:DspName[]=['Spotify','YouTube Music','Deezer','Audiomack'];
+const ORDER:DspName[]=['Spotify','YouTube Music','Deezer','Audius'];
 
 export default async function ReleasePage({
   params,
