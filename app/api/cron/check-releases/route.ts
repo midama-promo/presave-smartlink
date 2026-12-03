@@ -65,6 +65,10 @@ export async function GET(req:NextRequest){
     if(found.matched&&found.url){
       links.Spotify=found.url;
       states.Spotify='available';
+    } else if (links.Spotify) {
+      // Preserve a manually verified Spotify track URL when catalogue search
+      // cannot resolve an album match. Do not downgrade a valid destination.
+      states.Spotify='available';
     } else {
       states.Spotify='pending';
     }
