@@ -27,6 +27,10 @@ services:
         value: https://link-to.2bd.net/api/spotify/presave/callback
       - key: YOUTUBE_API_KEY
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Mid-Ama Promo <no-reply@midamapromo.co.za>
       - key: AUDIOMACK_CONSUMER_KEY
         sync: false
       - key: AUDIOMACK_CONSUMER_SECRET
