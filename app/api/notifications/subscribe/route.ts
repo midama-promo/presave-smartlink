@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createAdminClient} from '@/lib/supabase-admin';
 import {randomUUID} from 'crypto';
+import {SITE_URL} from '@/lib/site-url';
 export const dynamic='force-dynamic';
 
 const publicError='We could not save your request. Please try again later.';
@@ -13,7 +14,7 @@ const escapeHtml=(value:string)=>value.replace(/[&<>\"']/g,char=>({'&':'&amp;','
 async function sendConfirmation(email:string,release:{slug:string;track_name:string;artist_name:string},token:string){
   const key=process.env.RESEND_API_KEY;
   if(!key){console.warn('[notifications/subscribe]',{stage:'confirmation_email',message:'RESEND_API_KEY is not configured; subscription was saved but confirmation email was not sent'});return;}
-  const base=(process.env.NEXT_PUBLIC_SITE_URL||'https://link.to.midamapromo.co.za').replace(/\/$/,'');
+  const base=SITE_URL;
   const unsubscribe=`${base}/api/notifications/unsubscribe?token=${encodeURIComponent(token)}`;
   const releaseUrl=`${base}/${release.slug}`;
   const from=process.env.EMAIL_FROM||'Mid-Ama Promo <no-reply@midamapromo.co.za>';

@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createClient as createSupabase} from '@supabase/supabase-js';
+import {SITE_URL} from '@/lib/site-url';
 
 export const dynamic='force-dynamic';
 
@@ -40,7 +41,7 @@ function emailShell(content:string,unsubscribe:string){
 
 async function processReleaseNotifications(db:any,releases:ReleaseRow[]){
   const now=new Date();const nowMs=now.getTime();const today=sastDate(now);
-  const base=(process.env.NEXT_PUBLIC_SITE_URL||'https://link.to.midamapromo.co.za').replace(/\/$/,'');
+  const base=SITE_URL;
   let dailySent=0,finalSent=0,failed=0,skipped=0;const details:any[]=[];
   for(const release of releases){
     if(release.reminders_enabled===false){skipped++;continue;}

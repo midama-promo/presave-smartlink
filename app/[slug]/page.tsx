@@ -1,9 +1,11 @@
 import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
+import {createHash} from 'node:crypto';
 import {createAdminClient} from '@/lib/supabase-admin';
 import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight} from 'lucide-react';
 import {ReleaseCountdown,ReleaseNotificationForm} from '@/app/components/release-engagement';
+import {SITE_URL} from '@/lib/site-url';
 
 const STREAM_ORDER:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer'];
 const REQUIRED_STREAMS:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer'];
@@ -16,21 +18,59 @@ function getReleaseAt(r:Release){
 
 export const dynamic='force-dynamic';
 
-const siteUrl=()=> (process.env.NEXT_PUBLIC_SITE_URL||'https://link.to.midamapromo.co.za').replace(/\/$/,'');
+const siteUrl=()=>SITE_URL;
 
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
   const {slug}=await params;
   const db=createAdminClient();
-  const {data,error}=await db.from('releases').select('slug,track_name,artist_name,distributor_name,artwork_url').eq('slug',slug).maybeSingle();
-  if(error||!data)return {title:'Release | LINK-TO-MIDAMA',robots:{index:false,follow:false}};
+  const {data,error}=await db.from('releases')
+    .select('slug,track_name,artist_name,distributor_name,artwork_url,release_date,release_time,dsp_links')
+    .eq('slug',slug).maybeSingle();
+
+  if(error||!data)return {
+    title:'Release | LINK-TO-MIDAMA',
+    robots:{index:false,follow:false}
+  };
+
   const title=`${data.track_name} — ${data.artist_name}`;
-  const description=`Listen to ${data.track_name} by ${data.artist_name}. ${data.distributor_name||'Powered by LINK-TO-MIDAMA'}. Pre-save and access the official streaming links.`;
+  const releaseAt=data.release_date
+    ? new Date(`${data.release_date}T${(data.release_time||'00:00:00').slice(0,8)}+02:00`).getTime()
+    : 0;
+  const required=['Spotify','Apple Music','YouTube Music','Deezer'];
+  const isSmartlink=!!releaseAt&&Date.now()>=releaseAt&&required.every(name=>!!data.dsp_links?.[name]?.trim());
+  const description=isSmartlink
+    ? `Listen to ${data.track_name} by ${data.artist_name}. Open the official release smartlink by ${data.distributor_name||'LINK-TO-MIDAMA'}.`
+    : `Pre-save ${data.track_name} by ${data.artist_name}. Follow the release countdown and find official listening links on LINK-TO-MIDAMA.`;
   const url=`${siteUrl()}/${data.slug}`;
-  const images=data.artwork_url?[{url:data.artwork_url,width:1200,height:1200,alt:`${data.track_name} by ${data.artist_name} — cover artwork`}]:[];
+  // A same-origin image endpoint makes the preview image easier for social crawlers to fetch.
+  // The artwork URL hash changes when the admin replaces the uploaded artwork.
+  const imageVersion=data.artwork_url
+    ? createHash('sha256').update(data.artwork_url).digest('hex').slice(0,12)
+    : null;
+  const imageUrl=imageVersion
+    ? `${siteUrl()}/api/og/${encodeURIComponent(data.slug)}?v=${imageVersion}`
+    : null;
+  const images=imageUrl?[{url:imageUrl,alt:`${data.track_name} by ${data.artist_name} — official cover artwork`}]:[];
+
   return {
-    title:`${title} | LINK-TO-MIDAMA`,description,metadataBase:new URL(siteUrl()),alternates:{canonical:url},
-    openGraph:{type:'website',url,siteName:'LINK-TO-MIDAMA',title,description,images},
-    twitter:{card:'summary_large_image',title,description,images:data.artwork_url?[data.artwork_url]:[]}
+    title:`${title} | LINK-TO-MIDAMA`,
+    description,
+    metadataBase:new URL(siteUrl()),
+    alternates:{canonical:url},
+    openGraph:{
+      type:'website',
+      url,
+      siteName:'LINK-TO-MIDAMA',
+      title,
+      description,
+      images
+    },
+    twitter:{
+      card:imageUrl?'summary_large_image':'summary',
+      title,
+      description,
+      images:imageUrl?[imageUrl]:[]
+    }
   };
 }
 
