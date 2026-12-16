@@ -1,4 +1,5 @@
 import {notFound} from 'next/navigation';
+import type {Metadata} from 'next';
 import {createAdminClient} from '@/lib/supabase-admin';
 import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight} from 'lucide-react';
@@ -14,6 +15,24 @@ function getReleaseAt(r:Release){
 }
 
 export const dynamic='force-dynamic';
+
+const siteUrl=()=> (process.env.NEXT_PUBLIC_SITE_URL||'https://link.to.midamapromo.co.za').replace(/\/$/,'');
+
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
+  const {slug}=await params;
+  const db=createAdminClient();
+  const {data,error}=await db.from('releases').select('slug,track_name,artist_name,distributor_name,artwork_url').eq('slug',slug).maybeSingle();
+  if(error||!data)return {title:'Release | LINK-TO-MIDAMA',robots:{index:false,follow:false}};
+  const title=`${data.track_name} — ${data.artist_name}`;
+  const description=`Listen to ${data.track_name} by ${data.artist_name}. ${data.distributor_name||'Powered by LINK-TO-MIDAMA'}. Pre-save and access the official streaming links.`;
+  const url=`${siteUrl()}/${data.slug}`;
+  const images=data.artwork_url?[{url:data.artwork_url,width:1200,height:1200,alt:`${data.track_name} by ${data.artist_name} — cover artwork`}]:[];
+  return {
+    title:`${title} | LINK-TO-MIDAMA`,description,metadataBase:new URL(siteUrl()),alternates:{canonical:url},
+    openGraph:{type:'website',url,siteName:'LINK-TO-MIDAMA',title,description,images},
+    twitter:{card:'summary_large_image',title,description,images:data.artwork_url?[data.artwork_url]:[]}
+  };
+}
 
 export default async function ReleasePage({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{presave?:string;presave_error?:string}>}){
   const {slug}=await params;const query=await searchParams;const supabase=createAdminClient();
