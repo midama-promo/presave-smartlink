@@ -4,7 +4,8 @@ import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight} from 'lucide-react';
 import {ReleaseCountdown,ReleaseNotificationForm} from '@/app/components/release-engagement';
 
-const STREAM_ORDER:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer','Audius','Amazon Music','TIDAL'];
+const STREAM_ORDER:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer'];
+const REQUIRED_STREAMS:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer'];
 const PRESAVE_ORDER:DspName[]=['YouTube Music','Deezer','Audius','Amazon Music','TIDAL'];
 function getReleaseAt(r:Release){
   if(!r.release_date)return null;
@@ -18,8 +19,7 @@ export default async function ReleasePage({params,searchParams}:{params:Promise<
   const {slug}=await params;const query=await searchParams;const supabase=createAdminClient();
   const {data}=await supabase.from('releases').select('*').eq('slug',slug).maybeSingle();if(!data)notFound();
   const r=data as Release;const releaseAt=getReleaseAt(r);const isReleased=releaseAt?Date.now()>=new Date(releaseAt).getTime():true;
-  const availableStreams=STREAM_ORDER.filter(name=>!!r.dsp_links?.[name]);
-  const isSmartlink=isReleased&&availableStreams.length>0;
+  const isSmartlink=!!releaseAt&&isReleased&&REQUIRED_STREAMS.every(name=>!!r.dsp_links?.[name]?.trim());
   const presavePlatforms=PRESAVE_ORDER.filter(name=>!!r.presave_links?.[name]);
   return <main className="shell" style={{maxWidth:660}}>
     <header className="topbar"><div className="brand">LINK-TO-<span>MIDAMA</span></div><span className={`pill ${isSmartlink?'good':'warn'}`}>{isSmartlink?'OUT NOW':isReleased?'RELEASE LINKS PENDING':'COMING SOON'}</span></header>
@@ -30,14 +30,14 @@ export default async function ReleasePage({params,searchParams}:{params:Promise<
       {query.presave_error&&<div className="notice" style={{marginBottom:14}}>{query.presave_error}</div>}
       {releaseAt&&!isReleased&&<ReleaseCountdown releaseAt={releaseAt} enabled={r.countdown_enabled!==false}/>}
       <div className="platform-section">
-        <div className="eyebrow">{isReleased?(isSmartlink?'LISTEN TO THE RELEASE':'RELEASE LINKS PENDING'):'AVAILABLE PRE-SAVES'}</div>
-        {isReleased?(isSmartlink?STREAM_ORDER.filter(name=>!!r.dsp_links?.[name]).map(name=><div className="dsp" key={name}><div><strong>{name}</strong><div className="muted" style={{fontSize:11,marginTop:3}}>Listen now</div></div><a className="btn" href={r.dsp_links[name]} target="_blank" rel="noopener noreferrer">Listen now <ArrowUpRight size={15}/></a></div>):<p className="muted">The release time has arrived. Streaming links are being added; subscribe below and we'll email you when they're available.</p>):<>
-          {presavePlatforms.map(name=><div className="dsp" key={name}><div><strong>{name}</strong><div className="muted" style={{fontSize:11,marginTop:3}}>Pre-save / pre-add</div></div><a className="btn" href={r.presave_links[name]} target="_blank" rel="noopener noreferrer">Pre-save <ArrowUpRight size={15}/></a></div>)}
+        <div className="eyebrow">{isReleased?(isSmartlink?'LISTEN TO THE RELEASE':'RELEASE LINKS PENDING'):'UPCOMING RELEASE'}</div>
+        {isReleased?(isSmartlink?STREAM_ORDER.map(name=><div className="dsp" key={name}><div><strong>{name==='YouTube Music'?'YouTube':name}</strong><div className="muted" style={{fontSize:11,marginTop:3}}>Listen now</div></div><a className="btn" href={r.dsp_links[name]} target="_blank" rel="noopener noreferrer">Listen now <ArrowUpRight size={15}/></a></div>):<p className="muted">The release date has arrived. The complete listening page will appear here as soon as all four streaming links have been added.</p>):<>
+          {presavePlatforms.map(name=><div className="dsp" key={name}><div><strong>{name==='YouTube Music'?'YouTube':name}</strong><div className="muted" style={{fontSize:11,marginTop:3}}>Pre-save / pre-add</div></div><a className="btn" href={r.presave_links[name]} target="_blank" rel="noopener noreferrer">Pre-save <ArrowUpRight size={15}/></a></div>)}
           {presavePlatforms.length===0&&<p className="muted">Pre-save options will appear here when a genuine provider link is added.</p>}
         </>}
       </div>
-      {!isSmartlink&&<ReleaseNotificationForm slug={r.slug}/>}
-      <p className="muted" style={{fontSize:11,lineHeight:1.6,marginTop:22}}>{isSmartlink?'This is the permanent smartlink for this release.':'This is the permanent release page. If your preferred platform is not listed, subscribe for an email reminder when the release becomes available.'}</p>
+      {!isSmartlink&&<ReleaseNotificationForm slug={r.slug} releaseDate={r.release_date}/>}
+      <p className="muted" style={{fontSize:11,lineHeight:1.6,marginTop:22}}>{isSmartlink?'This is the permanent smartlink for this release.':'This is your permanent release page. Subscribe for daily countdown emails and a final email containing all four streaming links.'}</p>
     </section>
     <footer className="footer">Powered by LINK-TO-MIDAMA</footer>
   </main>;

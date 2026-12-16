@@ -61,6 +61,7 @@ create table if not exists public.release_subscribers (
   reminder_7d_sent_at timestamptz,
   reminder_24h_sent_at timestamptz,
   released_sent_at timestamptz,
+  last_daily_reminder_sent_on date,
   last_error text,
   created_at timestamptz not null default now(),
   unique(release_id,email)

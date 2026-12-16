@@ -11,7 +11,7 @@ export async function GET(req:NextRequest){
   const {data:allowed}=await admin.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
   if(!allowed)return NextResponse.json({error:'Forbidden'},{status:403});
   const releaseId=req.nextUrl.searchParams.get('releaseId');if(!releaseId)return NextResponse.json({error:'Missing releaseId'},{status:400});
-  const {data,error}=await admin.from('release_subscribers').select('id,email,preferred_platform,consented_at,reminder_7d_sent_at,reminder_24h_sent_at,released_sent_at,unsubscribed_at,last_error').eq('release_id',releaseId).order('consented_at',{ascending:false});
+  const {data,error}=await admin.from('release_subscribers').select('id,email,preferred_platform,consented_at,released_sent_at,last_daily_reminder_sent_on,unsubscribed_at,last_error').eq('release_id',releaseId).order('consented_at',{ascending:false});
   if(error)return NextResponse.json({error:error.message},{status:500});
   return NextResponse.json({subscribers:data||[]});
 }

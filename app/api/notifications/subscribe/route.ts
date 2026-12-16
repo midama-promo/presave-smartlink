@@ -18,8 +18,8 @@ export async function POST(req:NextRequest){
     const {data:release,error:releaseError}=await db.from('releases').select('id,release_date,release_time,status').eq('slug',slug).maybeSingle();
     if(releaseError||!release)return NextResponse.json({error:'Release not found.'},{status:404});
     const token=randomUUID()+randomUUID().replace(/-/g,'');
-    const {error}=await db.from('release_subscribers').upsert({release_id:release.id,email,preferred_platform:preferredPlatform,unsubscribe_token:token,unsubscribed_at:null,consented_at:new Date().toISOString()},{onConflict:'release_id,email'});
+    const {error}=await db.from('release_subscribers').upsert({release_id:release.id,email,preferred_platform:preferredPlatform,unsubscribe_token:token,unsubscribed_at:null,consented_at:new Date().toISOString(),last_daily_reminder_sent_on:null,released_sent_at:null,last_error:null,reminder_7d_sent_at:null,reminder_24h_sent_at:null},{onConflict:'release_id,email'});
     if(error)return NextResponse.json({error:'We could not save your request. Please try again later.'},{status:500});
-    return NextResponse.json({message:'You are on the list! We will email you when this release is available.'});
+    return NextResponse.json({message:'You are subscribed! We will send daily countdown emails and the complete Smartlink when all four streaming links are ready.'});
   }catch{return NextResponse.json({error:'Invalid request.'},{status:400});}
 }
