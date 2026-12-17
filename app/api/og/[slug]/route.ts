@@ -51,7 +51,9 @@ export async function GET(_request:Request,{params}:{params:Promise<{slug:string
         'Content-Type':contentType,
         'Content-Length':String(bytes.byteLength),
         'Cache-Control':'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
-        'X-Content-Type-Options':'nosniff'
+        'X-Content-Type-Options':'nosniff',
+        'Content-Disposition':'inline',
+        'Access-Control-Allow-Origin':'*'
       }
     });
   }catch(error){

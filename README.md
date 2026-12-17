@@ -102,3 +102,13 @@ The application sends the published Resend templates by ID. Set these Render env
 - `RESEND_TEMPLATE_COUNTDOWN_ID=d4c140b3-2c34-4096-b0fc-ebb26307cdf4`
 
 The template variable keys must match the Resend templates: `COVER_IMAGE_URL`, `RELEASE_TITLE`, `ARTIST_NAME`, `RELEASE_URL`, `CUSTOM_UNSUBSCRIBE_URL`; countdown also uses `DAYS_REMAINING` and `RELEASE_DATE`; the final release template also uses `SPOTIFY_URL`, `APPLE_MUSIC_URL`, `YOUTUBE_URL`, `DEEZER_URL`, and `SMARTLINK_URL`. Publish each template after editing it.
+
+
+## Social sharing previews and browser icon
+
+- Each release slug has server-rendered Open Graph and Twitter metadata pointing to that release's own artwork.
+- The social image endpoint is `/api/og/<release-slug>` and serves the cover from the existing artwork URL.
+- A version query parameter is derived from the artwork URL so replacing artwork changes the preview image URL.
+- Browser assets in `public/` include ICO, SVG, PNG, Apple touch icon, and a web manifest.
+- WhatsApp and other platforms cache previews. Use a fresh test URL (for example, append `?sharetest=2`) after deployment if an old preview appears.
+- The preview endpoint requires the existing Supabase server credentials and publicly reachable artwork.
