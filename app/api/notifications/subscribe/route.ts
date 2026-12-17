@@ -10,17 +10,27 @@ function logDbError(stage:string,error:{code?:string;message?:string;details?:st
   console.error('[notifications/subscribe]',{stage,code:error.code||null,message:error.message||'Unknown database error',details:error.details||null,hint:error.hint||null});
 }
 function success(){return NextResponse.json({message:'You are subscribed! We will send daily countdown emails and the complete Smartlink when all four streaming links are ready.'});}
-const escapeHtml=(value:string)=>value.replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]||char));
-async function sendConfirmation(email:string,release:{slug:string;track_name:string;artist_name:string},token:string){
+async function sendConfirmation(email:string,release:{slug:string;track_name:string;artist_name:string;artwork_url?:string|null},token:string){
   const key=process.env.RESEND_API_KEY;
-  if(!key){console.warn('[notifications/subscribe]',{stage:'confirmation_email',message:'RESEND_API_KEY is not configured; subscription was saved but confirmation email was not sent'});return;}
+  const templateId=process.env.RESEND_TEMPLATE_CONFIRMATION_ID||'5937ef2a-3b60-4496-b5f2-8c397f129b89';
+  if(!key||!templateId){
+    console.warn('[notifications/subscribe]',{stage:'confirmation_email',message:!key?'RESEND_API_KEY is not configured':'RESEND_TEMPLATE_CONFIRMATION_ID is not configured; subscription was saved but confirmation email was not sent'});
+    return;
+  }
   const base=SITE_URL;
   const unsubscribe=`${base}/api/notifications/unsubscribe?token=${encodeURIComponent(token)}`;
   const releaseUrl=`${base}/${release.slug}`;
   const from=process.env.EMAIL_FROM||'Mid-Ama Promo <no-reply@midamapromo.co.za>';
+  const variables:Record<string,string>={
+    RELEASE_TITLE:release.track_name,
+    ARTIST_NAME:release.artist_name,
+    RELEASE_URL:releaseUrl,
+    CUSTOM_UNSUBSCRIBE_URL:unsubscribe,
+  };
+  if(release.artwork_url)variables.COVER_IMAGE_URL=release.artwork_url;
   try{
-    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:email,subject:`You're subscribed to ${release.track_name} release updates`,html:`<div style=\"font-family:Arial,sans-serif;max-width:560px;margin:auto;line-height:1.6;color:#151922\"><p style=\"letter-spacing:2px;font-size:12px;color:#697386\">LINK-TO-MIDAMA</p><h1>You're on the list!</h1><h2>${escapeHtml(release.track_name)}</h2><p>${escapeHtml(release.artist_name)}</p><p>We'll send release countdown reminders and the complete Smartlink once Spotify, Apple Music, YouTube and Deezer links are ready.</p><p><a href=\"${releaseUrl}\">View release page</a></p><hr><p style=\"font-size:12px;color:#697386\">You subscribed to notifications for this release. <a href=\"${unsubscribe}\">Unsubscribe</a>.</p></div>`})});
-    if(!response.ok)console.warn('[notifications/subscribe]',{stage:'confirmation_email',httpStatus:response.status,message:'Subscription saved; Resend did not accept the confirmation email'});
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','User-Agent':'LINK-TO-MIDAMA/1.0'},body:JSON.stringify({from,to:email,template:{id:templateId,variables}})});
+    if(!response.ok)console.warn('[notifications/subscribe]',{stage:'confirmation_email',httpStatus:response.status,message:(await response.text()).slice(0,500)});
   }catch(error){console.warn('[notifications/subscribe]',{stage:'confirmation_email',message:error instanceof Error?error.message:'Email delivery request failed'});}
 }
 
@@ -42,7 +52,7 @@ export async function POST(req:NextRequest){
     }
     const db=createAdminClient();
     stage='release_lookup';
-    const {data:release,error:releaseError}=await db.from('releases').select('id,slug,track_name,artist_name').eq('slug',slug).maybeSingle();
+    const {data:release,error:releaseError}=await db.from('releases').select('id,slug,track_name,artist_name,artwork_url').eq('slug',slug).maybeSingle();
     if(releaseError){logDbError(stage,releaseError);return NextResponse.json({error:publicError},{status:500});}
     if(!release)return NextResponse.json({error:'Release not found.'},{status:404});
 

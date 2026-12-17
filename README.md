@@ -92,3 +92,13 @@ Each public release URL generates its own server-side Open Graph and Twitter met
 - Admins can view subscribers and reminder status under each release.
 - Add `RESEND_API_KEY` and `EMAIL_FROM` to Render. Do not put these values in cron-job.org.
 - The system uses South African Standard Time (`Africa/Johannesburg`, UTC+02:00) for release scheduling.
+
+## Resend notification templates
+
+The application sends the published Resend templates by ID. Set these Render environment variables:
+
+- `RESEND_TEMPLATE_CONFIRMATION_ID=5937ef2a-3b60-4496-b5f2-8c397f129b89`
+- `RESEND_TEMPLATE_RELEASE_ID=61e30f97-9eed-47dc-97b1-d00e60db930b`
+- `RESEND_TEMPLATE_COUNTDOWN_ID=d4c140b3-2c34-4096-b0fc-ebb26307cdf4`
+
+The template variable keys must match the Resend templates: `COVER_IMAGE_URL`, `RELEASE_TITLE`, `ARTIST_NAME`, `RELEASE_URL`, `CUSTOM_UNSUBSCRIBE_URL`; countdown also uses `DAYS_REMAINING` and `RELEASE_DATE`; the final release template also uses `SPOTIFY_URL`, `APPLE_MUSIC_URL`, `YOUTUBE_URL`, `DEEZER_URL`, and `SMARTLINK_URL`. Publish each template after editing it.
