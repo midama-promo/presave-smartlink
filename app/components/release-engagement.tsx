@@ -37,12 +37,12 @@ export function ReleaseNotificationForm({slug,releaseDate}:{slug:string;releaseD
   }catch(err){setMessage(err instanceof Error?err.message:'Something went wrong.')}finally{setBusy(false)}}
   return <section className="notify-card">
     <div className="eyebrow">RELEASE NOTIFICATIONS</div><h2>Get the countdown by email</h2>
-    <p className="muted">Enter your email to receive a daily reminder until release day, followed by one final email with the Spotify, Apple Music, YouTube and Deezer links once all four are ready.</p>
+    <p className="muted">Enter your email to receive a daily reminder until release day, followed by one final email with whichever streaming links are available after release.</p>
     <form onSubmit={submit} className="notify-form">
       <label className="sr-only" htmlFor="notify-email">Email address</label>
       <input id="notify-email" type="email" autoComplete="email" required maxLength={254} placeholder="Your email address" value={email} onChange={e=>setEmail(e.target.value)}/>
       
-      <label className="consent-row"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/><span>Email me release reminders, including a reminder before release and a link when it is available. After release, I will receive the complete Smartlink when all four destinations are ready. I can unsubscribe at any time.</span></label>
+      <label className="consent-row"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/><span>Email me release reminders, including a reminder before release and a link when it is available. After release, I will receive the Smartlink when at least one streaming destination is available. I can unsubscribe at any time.</span></label>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="honeypot" />
       <button className="btn primary" disabled={busy||!consent}>{busy?'Saving…':'Notify me'}</button>
     </form>

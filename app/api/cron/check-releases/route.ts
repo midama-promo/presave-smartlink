@@ -16,10 +16,9 @@ type ReleaseRow={
   dsp_links?:Partial<Record<DspName,string>>;
 };
 type Subscriber={id:string;email:string;unsubscribe_token:string;last_daily_reminder_sent_on:string|null;released_sent_at:string|null};
-const REQUIRED:DspName[]=['Spotify','Apple Music','YouTube Music','Deezer'];
 const releaseAtMs=(r:ReleaseRow)=>r.release_date?new Date(`${r.release_date}T${(r.release_time||'00:00:00').slice(0,8)}+02:00`).getTime():null;
 const sastDate=(date=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
-const allFourLinks=(r:ReleaseRow)=>REQUIRED.every(name=>typeof r.dsp_links?.[name]==='string'&&!!r.dsp_links[name]!.trim());
+const hasAnyStreamingLink=(r:ReleaseRow)=>Object.values(r.dsp_links||{}).some(url=>typeof url==='string'&&!!url.trim());
 
 async function sendTemplateEmail(to:string,templateId:string|undefined,variables:Record<string,string>){
   const key=process.env.RESEND_API_KEY;
@@ -43,7 +42,7 @@ async function processReleaseNotifications(db:any,releases:ReleaseRow[]){
     if(release.reminders_enabled===false){skipped++;continue;}
     const releaseAt=releaseAtMs(release);if(releaseAt===null){skipped++;continue;}
     const released=nowMs>=releaseAt;
-    const ready=released&&allFourLinks(release);
+    const ready=released&&hasAnyStreamingLink(release);
     if(ready&&release.status!=='smartlink'){
       const {error}=await db.from('releases').update({status:'smartlink'}).eq('id',release.id);
       if(error)details.push({slug:release.slug,error:`Could not update Smartlink status: ${error.message}`});
@@ -60,10 +59,10 @@ async function processReleaseNotifications(db:any,releases:ReleaseRow[]){
         const finalVariables:Record<string,string>={
           RELEASE_TITLE:release.track_name,
           ARTIST_NAME:release.artist_name,
-          SPOTIFY_URL:release.dsp_links!.Spotify!,
-          APPLE_MUSIC_URL:release.dsp_links!['Apple Music']!,
-          YOUTUBE_URL:release.dsp_links!['YouTube Music']!,
-          DEEZER_URL:release.dsp_links!.Deezer!,
+          SPOTIFY_URL:release.dsp_links?.Spotify||'',
+          APPLE_MUSIC_URL:release.dsp_links?.['Apple Music']||'',
+          YOUTUBE_URL:release.dsp_links?.['YouTube Music']||'',
+          DEEZER_URL:release.dsp_links?.Deezer||'',
           SMARTLINK_URL:releaseUrl,
           CUSTOM_UNSUBSCRIBE_URL:unsubscribe,
         };
@@ -126,5 +125,5 @@ export async function GET(req:NextRequest){
   const {data:releases,error}=await db.from('releases').select('id,slug,track_name,artist_name,artwork_url,release_date,release_time,reminders_enabled,status,dsp_links');
   if(error)return NextResponse.json({error:error.message},{status:500});
   const notifications=await processReleaseNotifications(db,(releases||[]) as ReleaseRow[]);
-  return NextResponse.json({checked:(releases||[]).length,notifications,requiredLinks:REQUIRED,note:'Streaming links are entered manually. Daily reminders are sent once per SAST calendar day before release. Smartlink activation and the final email require the release time to have arrived and all four links to be saved.'});
+  return NextResponse.json({checked:(releases||[]).length,notifications,requiredLinks:[],activationRule:'At least one streaming link',note:'Streaming links are entered manually. Daily reminders are sent once per SAST calendar day before release. Smartlink activation and the final email require the release time to have arrived and at least one streaming link to be saved.'});
 }
