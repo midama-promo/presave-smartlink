@@ -117,3 +117,8 @@ The template variable keys must match the Resend templates: `COVER_IMAGE_URL`, `
 ### WhatsApp / social cover artwork previews
 
 Release-page Open Graph and Twitter metadata now references each release's actual HTTPS artwork URL (resolving relative paths against the canonical site origin). The LM favicon remains browser-tab branding only. After deploying, test a release URL with Facebook Sharing Debugger or WhatsApp; WhatsApp may retain a previously cached preview, so use a fresh query string when testing. Artwork must be publicly accessible without login or expiring authorization.
+
+
+### WhatsApp/social crawler metadata delivery
+
+The Next.js configuration disables streamed metadata for WhatsApp and common social-preview crawlers (`htmlLimitedBots`). This ensures the per-release Open Graph `og:image` metadata is emitted in the initial HTML response rather than arriving later in a streamed segment that a crawler may miss. The release artwork URL must remain publicly reachable over HTTPS. After deployment, test with a fresh URL query string because WhatsApp caches previews.
