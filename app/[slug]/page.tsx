@@ -1,6 +1,5 @@
 import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
-import {createHash} from 'node:crypto';
 import {createAdminClient} from '@/lib/supabase-admin';
 import type {Release,DspName} from '@/lib/types';
 import {Music2,ArrowUpRight} from 'lucide-react';
@@ -42,14 +41,18 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
     ? `Listen to ${data.track_name} by ${data.artist_name}. Open the official release smartlink by ${data.distributor_name||'LINK-TO-MIDAMA'}.`
     : `Pre-save ${data.track_name} by ${data.artist_name}. Follow the release countdown and find official listening links on LINK-TO-MIDAMA.`;
   const url=`${siteUrl()}/${data.slug}`;
-  // A same-origin image endpoint makes the preview image easier for social crawlers to fetch.
-  // The artwork URL hash changes when the admin replaces the uploaded artwork.
-  const imageVersion=data.artwork_url
-    ? createHash('sha256').update(data.artwork_url).digest('hex').slice(0,12)
-    : null;
-  const imageUrl=imageVersion
-    ? `${siteUrl()}/api/og/${encodeURIComponent(data.slug)}?v=${imageVersion}`
-    : null;
+  // Social crawlers should receive the actual public artwork URL, not the
+  // site's favicon or a proxy route that may be inaccessible to WhatsApp.
+  // Resolve relative storage paths against the canonical public origin.
+  let imageUrl:string|null=null;
+  if(data.artwork_url){
+    try{
+      const artwork=new URL(data.artwork_url,siteUrl());
+      if(artwork.protocol==='https:')imageUrl=artwork.toString();
+    }catch{
+      imageUrl=null;
+    }
+  }
   const images=imageUrl?[{url:imageUrl,alt:`${data.track_name} by ${data.artist_name} — official cover artwork`}]:[];
 
   return {

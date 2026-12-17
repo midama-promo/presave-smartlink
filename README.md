@@ -111,4 +111,9 @@ The template variable keys must match the Resend templates: `COVER_IMAGE_URL`, `
 - A version query parameter is derived from the artwork URL so replacing artwork changes the preview image URL.
 - Browser assets in `public/` include ICO, SVG, PNG, Apple touch icon, and a web manifest.
 - WhatsApp and other platforms cache previews. Use a fresh test URL (for example, append `?sharetest=2`) after deployment if an old preview appears.
-- The preview endpoint requires the existing Supabase server credentials and publicly reachable artwork.
+- Social preview metadata references the release artwork URL directly; the artwork itself must be publicly reachable without login or expiring authorization.
+
+
+### WhatsApp / social cover artwork previews
+
+Release-page Open Graph and Twitter metadata now references each release's actual HTTPS artwork URL (resolving relative paths against the canonical site origin). The LM favicon remains browser-tab branding only. After deploying, test a release URL with Facebook Sharing Debugger or WhatsApp; WhatsApp may retain a previously cached preview, so use a fresh query string when testing. Artwork must be publicly accessible without login or expiring authorization.
