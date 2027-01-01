@@ -1,99 +1,165 @@
-# LINK-TO-MIDAMA — Cloudflare Workers deployment
+# LINK-TO-MIDAMA
 
-This is the existing LINK-TO-MIDAMA Next.js application prepared for Cloudflare Workers. **Application functionality is intentionally preserved.** The only changes in this migration package are deployment/configuration changes: OpenNext adapter, Wrangler configuration, package scripts/dependencies, ignore rules, and deployment documentation.
+LINK-TO-MIDAMA is the existing Mid-Ama Promo release presave and smartlink website, built with Next.js 15, Supabase, and Resend. This version is prepared to run on **Cloudflare Workers using the OpenNext Cloudflare adapter**.
 
-## Existing Smartlink behaviour — preserved
+The application has been kept intact. This is a hosting migration, not a rebuild.
 
-A release becomes a Smartlink after its scheduled release time has passed and **at least one valid streaming URL** is present in `dsp_links`. Additional platform URLs remain optional. The existing application source uses `hasAnyStreamingLink` for this rule. This package does not replace it with an all-four-links rule.
+## What is preserved
 
-## What stays in place
+- Existing Next.js App Router pages, admin dashboard, authentication, and API routes.
+- Existing Supabase database, authentication, and Storage artwork bucket.
+- Existing release records, permanent slugs, subscriber records, and artwork.
+- Public release pages, countdown clock, email signup, daily countdown reminders, unsubscribe links, and final release notification.
+- Manually managed Spotify, Apple Music, YouTube Music, and Deezer destinations.
+- Smartlink activation after the scheduled release time as soon as **at least one** streaming destination has a non-empty URL. Other destinations are optional and only available links are displayed.
+- Existing Open Graph/Twitter metadata and release artwork sharing previews.
+- Existing optional Spotify OAuth routes.
+- Existing Resend email templates and template IDs.
 
-- Existing Supabase project, database tables, Auth users, release records and slugs.
-- Existing Supabase Storage artwork bucket and artwork URLs.
-- Existing Resend account, sender and email templates.
-- Existing admin dashboard, public release pages, subscriber signup and unsubscribe.
-- Existing countdown and cron checker API route.
-- Existing release-page metadata and social preview endpoints.
+## Hosting architecture
 
-No database migration is required solely to move hosting. Do not create a new Supabase project, run `supabase/schema.sql`, or change database records for this deployment.
+- **Application hosting:** Cloudflare Workers (OpenNext adapter).
+- **Database, authentication, and artwork storage:** existing Supabase project.
+- **Email delivery:** existing Resend account.
+- **Scheduled notification checks:** existing external cron-job.org task calling the protected API endpoint.
 
-## Cloudflare target
+Supabase remains the system of record. This migration does not move, recreate, or delete any Supabase data or storage.
 
-This is a full-stack Next.js App Router application with server-side route handlers. Deploy it as a **Cloudflare Worker using `@opennextjs/cloudflare`**, not as a static Pages export. Cloudflare documents support for Next.js App Router, Route Handlers, SSR and dynamic routes through this adapter.
+## Node.js and Cloudflare setup
 
-### GitHub repository
+Use Node.js 22 or later.
 
-Use the existing repository: `https://github.com/midama-promo/presave-smartlink`
+Install dependencies:
 
-The source files in this ZIP are taken from the top-level project in the uploaded repository archive. That copy retains the existing one-link Smartlink activation logic.
+```bash
+npm install
+```
 
-### Cloudflare configuration
+Local development:
 
-- Worker name: `link-to-midama`
-- Wrangler config: `wrangler.jsonc`
-- OpenNext config: `open-next.config.ts`
-- Compatibility flag: `nodejs_compat`
-- Compatibility date: `2026-12-31`
-- Next.js dev/build: `npm run dev` / `npm run build`
-- Cloudflare preview: `npm run preview`
-- Deploy: `npm run deploy`
+```bash
+npm run dev
+```
 
-The deploy script runs `opennextjs-cloudflare build` and then deploys the generated Worker. Do not configure a static output folder such as `out`, `build`, or `public`.
+Build the Cloudflare Worker:
 
-## Environment variables and secrets
+```bash
+npm run build
+```
 
-Copy the exact existing values from the Render service into Cloudflare Worker settings. Do not paste secrets into GitHub or commit `.env` files.
+Preview in the Cloudflare Workers runtime:
 
-| Variable | Purpose |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Existing Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Existing Supabase anon/public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase server-side key — secret |
-| `NEXT_PUBLIC_SITE_URL` | `https://link.to.midamapromo.co.za` |
-| `CRON_SECRET` | Protects the scheduled checker — secret |
-| `RESEND_API_KEY` | Resend email API key — secret |
-| `EMAIL_FROM` | `Mid-Ama Promo <no-reply@midamapromo.co.za>` |
-| `RESEND_TEMPLATE_CONFIRMATION_ID` | Confirmation template ID |
-| `RESEND_TEMPLATE_RELEASE_ID` | Final release template ID |
-| `RESEND_TEMPLATE_COUNTDOWN_ID` | Countdown template ID |
-| `SPOTIFY_CLIENT_ID` | Existing Spotify OAuth client ID, if configured |
-| `SPOTIFY_CLIENT_SECRET` | Existing Spotify OAuth secret — secret |
-| `SPOTIFY_REDIRECT_URI` | `https://link.to.midamapromo.co.za/api/spotify/presave/callback` |
-| `YOUTUBE_API_KEY` | Existing YouTube API key, if configured |
-| `AUDIUS_API_KEY` | Optional Audius API key |
+```bash
+npm run preview
+```
 
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_SITE_URL` must also be available as Workers Builds build variables because Next.js reads public variables during build. Keep service-role, Resend, Spotify and cron credentials as encrypted secrets. If an optional provider key is not used in the existing Render service, it can remain unset.
+Deploy from a logged-in Cloudflare CLI:
 
-## Deploy through Cloudflare
+```bash
+npx wrangler login
+npm run deploy
+```
 
-1. Open Cloudflare Dashboard → **Workers & Pages** → **Create** → **Workers** → **Import a repository**.
-2. Connect GitHub and select `midama-promo/presave-smartlink`.
-3. Use the repository root as the project root and the production branch (normally `main`).
-4. Ensure the build environment uses Node.js 22 or newer.
-5. Add the environment variables and secrets listed above.
-6. For Cloudflare Workers Builds, set **Build command** to `npm run build` and **Deploy command** to `npx wrangler deploy`. The `build` script runs the OpenNext adapter build and creates `.open-next/worker.js`. For a local authenticated Wrangler deployment, use `npm run deploy`.
-7. First deploy to the Worker `workers.dev` URL and test it before attaching the production domain.
+The Wrangler configuration is `wrangler.jsonc`; the OpenNext adapter configuration is `open-next.config.ts`. The Worker name is `link-to-midama`.
 
-The required sequence is OpenNext build first, then Wrangler deploy. The configured npm scripts and Workers Builds commands above perform that sequence.
+## Cloudflare deployment through GitHub
+
+1. Push the contents of this project to the root of the GitHub repository (not inside another nested project folder).
+2. In Cloudflare, create a Worker using Workers Builds and connect the GitHub repository.
+3. Select the production branch (normally `main`) and set the project root directory to `/`.
+4. Set the build command to `npm run build`.
+5. Use the generated OpenNext Worker output configured in `wrangler.jsonc`; for a Workers Builds setup that asks for a deploy command, use `npx wrangler deploy`.
+6. Use Node.js 22 for the build environment.
+7. Add all required variables and secrets listed below to the Worker and to the build environment where required. `NEXT_PUBLIC_*` values must be present during the build as well as at runtime.
+8. Deploy first to the temporary `workers.dev` address and test before connecting the production hostname.
+
+Do not use Cloudflare Pages static export for this project. It contains server-rendered pages and server-side API routes.
+
+## Environment variables
+
+Configure these values in Cloudflare Worker Settings → Variables and Secrets. Add public values as ordinary variables and sensitive values as encrypted secrets.
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Variable | `https://link.to.midamapromo.co.za` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Variable | Existing Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Variable | Existing Supabase anon/public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret | Existing Supabase service-role key |
+| `CRON_SECRET` | Secret | Random secret used to protect the scheduled checker |
+| `RESEND_API_KEY` | Secret | Existing Resend API key |
+| `EMAIL_FROM` | Variable | `Mid-Ama Promo <no-reply@midamapromo.co.za>` |
+| `RESEND_TEMPLATE_CONFIRMATION_ID` | Variable | Existing confirmation template ID |
+| `RESEND_TEMPLATE_RELEASE_ID` | Variable | Existing final release template ID |
+| `RESEND_TEMPLATE_COUNTDOWN_ID` | Variable | Existing countdown template ID |
+| `SPOTIFY_CLIENT_ID` | Variable, optional | Only if Spotify OAuth pre-save is used |
+| `SPOTIFY_CLIENT_SECRET` | Secret, optional | Only if Spotify OAuth pre-save is used |
+| `SPOTIFY_REDIRECT_URI` | Variable, optional | `https://link.to.midamapromo.co.za/api/spotify/presave/callback` |
+
+The existing template IDs are already included in `.env.example`. Do not expose service-role keys, Resend keys, Spotify client secrets, or the cron secret in browser code, GitHub, or cron-job.org.
+
+## Existing Supabase project
+
+For a hosting-only migration:
+
+- Keep using the existing Supabase project and its current database.
+- Keep the existing Supabase Auth users and admin records.
+- Keep the existing `artwork` Storage bucket and its current files.
+- Do **not** rerun `supabase/schema.sql` against the live database.
+- Do **not** rerun migrations that have already been applied.
+- No Supabase migration is required solely because the application hosting is changing.
+
+The SQL files under `supabase/` are retained as the project's schema and migration history. They are not deployment steps for this hosting change.
+
+## Scheduled email notifications
+
+The scheduled checker is an authenticated API route:
+
+```text
+GET https://link.to.midamapromo.co.za/api/cron/check-releases
+Authorization: Bearer YOUR_CRON_SECRET
+```
+
+Keep the existing cron-job.org task configured to call this endpoint approximately every 30 minutes. After the Cloudflare deployment is tested and the custom domain is connected, update the cron task URL if it was pointing at the old host. Keep the same `CRON_SECRET` value in Cloudflare and cron-job.org.
+
+The checker:
+- Sends no more than one daily countdown reminder per subscriber per South African calendar day before release.
+- Waits until the scheduled release time and at least one streaming URL is present before activating the Smartlink.
+- Sends one final email containing the permanent release page URL and whichever streaming destinations are available.
+- Respects per-release unsubscribe requests.
+
+The Resend API key stays in Cloudflare as a secret. It must never be placed in cron-job.org.
 
 ## Custom domain
 
-After testing the Worker, open its **Settings → Domains & Routes** and add `link.to.midamapromo.co.za` as a custom domain. Follow the exact DNS instructions shown in your Cloudflare account. Do not guess a CNAME target.
+Do not change production DNS until the temporary Cloudflare Worker URL has been tested.
 
-Keep Render running until the Cloudflare Worker and custom domain are verified. Only then should you consider switching traffic or shutting down Render.
+After successful testing, add `link.to.midamapromo.co.za` as a custom domain for the `link-to-midama` Worker in Cloudflare. Follow the DNS instructions Cloudflare displays for the domain's current DNS provider. Do not delete or change unrelated DNS records.
 
-## Scheduled countdown checker
+The Spotify redirect URI, if Spotify OAuth is enabled, must match the redirect URI registered in the Spotify developer dashboard exactly.
 
-The current application exposes this endpoint:
+## Pre-production test checklist
 
-`GET https://link.to.midamapromo.co.za/api/cron/check-releases`
+Before switching the production hostname, test on the temporary Worker URL:
 
-Keep the existing cron-job.org task and its 30-minute schedule. It should send this header:
+- Home page loads.
+- Admin login and dashboard load.
+- Existing releases can be read and edited.
+- Cover artwork loads from the existing Supabase Storage bucket.
+- A presave page displays its countdown and email signup before release.
+- Subscriber signup stores the email in the existing Supabase database.
+- Confirmation and countdown emails are sent through Resend.
+- Unsubscribe links work.
+- After the release time, adding one streaming URL is enough to activate the Smartlink.
+- Only the available streaming destinations are displayed.
+- The scheduled checker accepts the correct bearer secret and rejects an incorrect one.
+- Release artwork and metadata appear in social link previews.
 
-`Authorization: Bearer YOUR_CRON_SECRET`
+Keep the existing deployment available until all tests pass and the production hostname is working on Cloudflare. Do not delete the old deployment or change the live database as part of this preparation.
 
-Set the same `CRON_SECRET` in Cloudflare Worker secrets and cron-job.org. Do not put the Resend or Supabase keys in cron-job.org. The checker continues to send the existing daily reminders and final Smartlink email according to the application's existing logic.
+## Project files
 
-## Database safety
-
-Moving the hosting provider does not require changing Supabase. No SQL scripts are part of this hosting migration. Keep the current database and storage untouched.
+- `wrangler.jsonc` — Cloudflare Worker configuration.
+- `open-next.config.ts` — OpenNext Cloudflare adapter configuration.
+- `.nvmrc` — Node.js 22.
+- `.env.example` — required environment variable names and placeholders.
+- `supabase/` — retained database schema and migration history.

@@ -1,2 +1,2 @@
-/** Canonical public origin for every generated release, metadata, and email URL. */
-export const SITE_URL = 'https://link.to.midamapromo.co.za';
+/** Canonical public origin used for release URLs, metadata, and notification emails. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://link.to.midamapromo.co.za').replace(/\\/+$/, '');

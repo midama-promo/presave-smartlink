@@ -9,7 +9,7 @@ function logDbError(stage:string,error:{code?:string;message?:string;details?:st
   // Never log email addresses, request bodies, access tokens, or unsubscribe tokens.
   console.error('[notifications/subscribe]',{stage,code:error.code||null,message:error.message||'Unknown database error',details:error.details||null,hint:error.hint||null});
 }
-function success(){return NextResponse.json({message:'You are subscribed! We will send daily countdown emails and the complete Smartlink when all four streaming links are ready.'});}
+function success(){return NextResponse.json({message:'You are subscribed! We will send daily countdown emails and your Smartlink as soon as at least one streaming link is available after release.'});}
 async function sendConfirmation(email:string,release:{slug:string;track_name:string;artist_name:string;artwork_url?:string|null},token:string){
   const key=process.env.RESEND_API_KEY;
   const templateId=process.env.RESEND_TEMPLATE_CONFIRMATION_ID||'5937ef2a-3b60-4496-b5f2-8c397f129b89';
