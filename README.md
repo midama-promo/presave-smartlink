@@ -41,10 +41,16 @@ Local development:
 npm run dev
 ```
 
-Build the Cloudflare Worker:
+Build the Next.js application:
 
 ```bash
 npm run build
+```
+
+For the Cloudflare-compatible Worker build, run:
+
+```bash
+npx opennextjs-cloudflare build
 ```
 
 Preview in the Cloudflare Workers runtime:
@@ -67,8 +73,8 @@ The Wrangler configuration is `wrangler.jsonc`; the OpenNext adapter configurati
 1. Push the contents of this project to the root of the GitHub repository (not inside another nested project folder).
 2. In Cloudflare, create a Worker using Workers Builds and connect the GitHub repository.
 3. Select the production branch (normally `main`) and set the project root directory to `/`.
-4. Set the build command to `npm run build`.
-5. Use the generated OpenNext Worker output configured in `wrangler.jsonc`; for a Workers Builds setup that asks for a deploy command, use `npx wrangler deploy`.
+4. Set the build command to `npx opennextjs-cloudflare build`.
+5. Set the deploy command to `npx opennextjs-cloudflare deploy`.
 6. Use Node.js 22 for the build environment.
 7. Add all required variables and secrets listed below to the Worker and to the build environment where required. `NEXT_PUBLIC_*` values must be present during the build as well as at runtime.
 8. Deploy first to the temporary `workers.dev` address and test before connecting the production hostname.
